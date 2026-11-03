@@ -112,6 +112,21 @@ class CustomPropertiesBackend implements BackendInterface {
 	];
 
 	/**
+	 * Calendar properties a sharee can set on a calendar shared with them, overriding the owner's values
+	 *
+	 * @var string[]
+	 */
+	public const array SHARED_CALENDAR_PROPERTIES = [
+		'{DAV:}displayname',
+		'{urn:ietf:params:xml:ns:caldav}calendar-description',
+		'{urn:ietf:params:xml:ns:caldav}calendar-timezone',
+		'{http://apple.com/ns/ical/}calendar-order',
+		'{http://apple.com/ns/ical/}calendar-color',
+		'{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp',
+		'{http://nextcloud.com/ns}disable-alarm-notifications',
+	];
+
+	/**
 	 * Map of well-known property names to default values
 	 * @var array<string, string>
 	 */
@@ -611,7 +626,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	/**
 	 * Long paths are hashed to ensure they fit in the database
 	 */
-	private function formatPath(string $path): string {
+	public static function formatPath(string $path): string {
 		if (strlen($path) > 250) {
 			return sha1($path);
 		}
@@ -690,7 +705,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	/**
 	 * @return mixed|Complex|string
 	 */
-	private function decodeValueFromDatabase(string $value, int $valueType): mixed {
+	public static function decodeValueFromDatabase(string $value, int $valueType): mixed {
 		switch ($valueType) {
 			case self::PROPERTY_TYPE_XML:
 				return new Complex($value);
