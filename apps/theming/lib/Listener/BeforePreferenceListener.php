@@ -22,7 +22,7 @@ class BeforePreferenceListener implements IEventListener {
 	/**
 	 * @var string[]
 	 */
-	private const array ALLOWED_KEYS = ['force_enable_blur_filter', 'shortcuts_disabled', 'primary_color'];
+	private const array ALLOWED_KEYS = ['force_enable_blur_filter', 'shortcuts_disabled', 'primary_color', 'color_schema', 'high_contrast'];
 
 	public function __construct(
 		private IAppManager $appManager,
@@ -61,6 +61,12 @@ class BeforePreferenceListener implements IEventListener {
 					break;
 				case 'primary_color':
 					$event->setValid(preg_match('/^\#([0-9a-f]{3}|[0-9a-f]{6})$/i', $event->getConfigValue()) === 1);
+					break;
+				case 'color_schema':
+					$event->setValid(in_array($event->getConfigValue(), ['light', 'default', 'dark'], true));
+					break;
+				case 'high_contrast':
+					$event->setValid($event->getConfigValue() === 'yes' || $event->getConfigValue() === 'no');
 					break;
 				default:
 					$event->setValid(false);

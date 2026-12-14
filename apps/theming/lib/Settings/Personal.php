@@ -76,6 +76,8 @@ class Personal implements ISettings {
 
 		$this->initialStateService->provideInitialState('userBackgroundImage', $this->config->getUserValue($this->userId, 'theming', 'background_image', BackgroundService::BACKGROUND_DEFAULT));
 		$this->initialStateService->provideInitialState('themes', array_values($themes));
+		$this->initialStateService->provideInitialState('colorSchema', $this->config->getUserValue($this->userId, Application::APP_ID, 'color_schema', 'default'));
+		$this->initialStateService->provideInitialState('highContrast', $this->config->getUserValue($this->userId, Application::APP_ID, 'high_contrast', 'no'));
 		$this->initialStateService->provideInitialState('enforceTheme', $enforcedTheme);
 		$this->initialStateService->provideInitialState('isUserThemingDisabled', $this->themingDefaults->isUserThemingDisabled());
 		$this->initialStateService->provideInitialState('enableBlurFilter', $this->config->getUserValue($this->userId, 'theming', 'force_enable_blur_filter', ''));

@@ -9,12 +9,8 @@ namespace OCA\Theming\Service;
 
 use OCA\Theming\AppInfo\Application;
 use OCA\Theming\ITheme;
-use OCA\Theming\Themes\DarkHighContrastTheme;
-use OCA\Theming\Themes\DarkTheme;
 use OCA\Theming\Themes\DefaultTheme;
 use OCA\Theming\Themes\DyslexiaFont;
-use OCA\Theming\Themes\HighContrastTheme;
-use OCA\Theming\Themes\LightTheme;
 use OCA\Theming\Themes\ReducedMotion;
 use OCP\IConfig;
 use OCP\IUser;
@@ -30,21 +26,13 @@ class ThemesService {
 		private IConfig $config,
 		private LoggerInterface $logger,
 		private DefaultTheme $defaultTheme,
-		LightTheme $lightTheme,
-		private DarkTheme $darkTheme,
-		HighContrastTheme $highContrastTheme,
-		DarkHighContrastTheme $darkHighContrastTheme,
 		DyslexiaFont $dyslexiaFont,
 		ReducedMotion $motionSickness,
 	) {
 
-		// Register themes
+		// Color appearances are variants inside the default stylesheet, not themes.
 		$this->themesProviders = [
 			$defaultTheme->getId() => $defaultTheme,
-			$lightTheme->getId() => $lightTheme,
-			$darkTheme->getId() => $darkTheme,
-			$highContrastTheme->getId() => $highContrastTheme,
-			$darkHighContrastTheme->getId() => $darkHighContrastTheme,
 			$dyslexiaFont->getId() => $dyslexiaFont,
 			$motionSickness->getId() => $motionSickness,
 		];
@@ -65,15 +53,10 @@ class ThemesService {
 			}
 
 			$defaultTheme = $this->themesProviders[$this->defaultTheme->getId()];
-			$darkTheme = $this->themesProviders[$this->darkTheme->getId()];
 			$theme = $this->themesProviders[$enforcedTheme];
 			return [
 				// Leave the default theme as a fallback
 				$defaultTheme->getId() => $defaultTheme,
-				// Make sure we also have the dark theme to allow apps
-				// to scope sections of their UI to the dark theme
-				$darkTheme->getId() => $darkTheme,
-				// Finally, the enforced theme
 				$theme->getId() => $theme,
 			];
 		}
@@ -167,6 +150,61 @@ class ThemesService {
 		} catch (\Exception $e) {
 			return [];
 		}
+	}
+
+	/**
+	 * Ids for the data-themes attribute.
+	 * The enabled default theme is replaced by the color schema and high contrast value.
+	 *
+	 * @return list<string>
+	 */
+	public function getThemeAttributeIds(): array {
+		$ids = [];
+		foreach ($this->getEnabledThemes() as $themeId) {
+			if ($themeId !== 'default') {
+				$ids[] = $themeId;
+			}
+		}
+
+		$appearance = $this->getAppearanceAttributes();
+		if ($appearance !== []) {
+			array_unshift($ids, substr($appearance[0], strlen('data-theme-')));
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * The body attribute selected by the color schema and high contrast preferences.
+	 * Guests get none and follow the :root stylesheet.
+	 *
+	 * @return list<string>
+	 */
+	public function getAppearanceAttributes(): array {
+		$user = $this->userSession->getUser();
+		if (!$user instanceof IUser) {
+			return [];
+		}
+
+		$colorSchema = $this->config->getUserValue($user->getUID(), Application::APP_ID, 'color_schema', 'default');
+		$highContrast = $this->config->getUserValue($user->getUID(), Application::APP_ID, 'high_contrast', 'no') === 'yes';
+
+		return ['data-theme-' . $this->appearanceId($colorSchema, $highContrast)];
+	}
+
+	/**
+	 * Suffix of the single data-theme attribute for this pair of preferences.
+	 * Anything other than light or dark follows the system appearance.
+	 */
+	private function appearanceId(string $colorSchema, bool $highContrast): string {
+		if ($colorSchema === 'light') {
+			return $highContrast ? 'light-highcontrast' : 'light';
+		}
+		if ($colorSchema === 'dark') {
+			return $highContrast ? 'dark-highcontrast' : 'dark';
+		}
+
+		return $highContrast ? 'highcontrast' : 'default';
 	}
 
 	/**
