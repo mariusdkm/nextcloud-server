@@ -13,7 +13,6 @@ use OC\DB\Exceptions\DbalException;
 use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
-use OC\Files\View;
 use OCA\Files_Versions\Storage;
 use OCA\Files_Versions\Versions\INeedSyncVersionBackend;
 use OCA\Files_Versions\Versions\IVersionManager;
@@ -289,7 +288,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 
-		$result = Storage::store($path);
+		$result = Storage::store($node);
 
 		// Store the result of the version creation so it can be used in post_write_hook.
 		$this->writeHookInfo[$node->getId()] = [
@@ -391,12 +390,8 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 		$node = $this->versionsDeleted[$path];
-		$relativePath = $this->getPathForNode($node);
 		unset($this->versionsDeleted[$path]);
-		if ($relativePath === null) {
-			return;
-		}
-		Storage::delete($relativePath);
+		Storage::delete($node);
 		// If no new version was stored in the FS, no new version should be added in the DB.
 		// So we simply update the associated version.
 		if ($node instanceof File && $this->versionManager instanceof INeedSyncVersionBackend) {
@@ -412,7 +407,7 @@ class FileEventsListener implements IEventListener {
 		if ($path === null) {
 			return;
 		}
-		Storage::markDeletedFile($path);
+		Storage::markDeletedFile($node);
 		$this->versionsDeleted[$node->getPath()] = $node;
 	}
 
@@ -437,7 +432,7 @@ class FileEventsListener implements IEventListener {
 		if ($oldPath === null || $newPath === null) {
 			return;
 		}
-		Storage::renameOrCopy($oldPath, $newPath, 'rename');
+		Storage::renameOrCopy($source, $target, 'rename');
 	}
 
 	/**
@@ -459,7 +454,7 @@ class FileEventsListener implements IEventListener {
 		if ($oldPath === null || $newPath === null) {
 			return;
 		}
-		Storage::renameOrCopy($oldPath, $newPath, 'copy');
+		Storage::renameOrCopy($source, $target, 'copy');
 	}
 
 	/**
@@ -477,31 +472,24 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 
+		if ($this->getPathForNode($source) === null || $this->getPathForNode($target) === null) {
+			return;
+		}
+
+		if ($this->userSession->getUser() === null) {
+			return;
+		}
+
 		// if we rename a movable mount point, then the versions don't have to be renamed
-		$oldPath = $this->getPathForNode($source);
-		$newPath = $this->getPathForNode($target);
-		if ($oldPath === null || $newPath === null) {
+		$mount = $source->getMountPoint();
+		if ($mount instanceof IMovableMount && $mount->getInternalPath($source->getPath()) === '') {
 			return;
 		}
 
-		$user = $this->userSession->getUser()?->getUID();
-		if ($user === null) {
-			return;
-		}
-
-		$absOldPath = Filesystem::normalizePath('/' . $user . '/files' . $oldPath);
-		$manager = Filesystem::getMountManager();
-		$mount = $manager->find($absOldPath);
-		$internalPath = $mount->getInternalPath($absOldPath);
-		if ($internalPath === '' && $mount instanceof IMovableMount) {
-			return;
-		}
-
-		$view = new View($user . '/files');
-		if ($view->file_exists($newPath)) {
-			Storage::store($newPath);
+		if ($this->rootFolder->nodeExists($target->getPath())) {
+			Storage::store($target);
 		} else {
-			Storage::setSourcePathAndUser($oldPath);
+			Storage::setSourcePathAndUser($source);
 		}
 	}
 
